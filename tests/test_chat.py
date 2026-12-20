@@ -1,5 +1,4 @@
 import json
-from types import SimpleNamespace
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
@@ -7,10 +6,9 @@ from fastapi.testclient import TestClient
 from app.main import app
 
 
-class FakeLLM:
-    async def astream(self, _messages):
-        for t in ("Hello", ", world", "!"):
-            yield SimpleNamespace(content=t)
+async def fake_stream(_message):
+    for t in ("Hello", ", world", "!"):
+        yield t
 
 
 def test_health():
@@ -18,7 +16,7 @@ def test_health():
 
 
 def test_chat_streams_sse_json():
-    with patch("app.chat.get_llm", return_value=FakeLLM()):
+    with patch("app.chat.stream_reply", side_effect=fake_stream):
         r = TestClient(app).post("/chat", json={"message": "hi"})
     assert r.status_code == 200 and r.headers["content-type"].startswith("text/event-stream")
     events, deltas = [], []
