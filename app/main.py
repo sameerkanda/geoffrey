@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from app import chat
 from app.config import settings
 
-app = FastAPI(title="geoffrey-muse", version="0.1.0")
+app = FastAPI(title="geoffrey", version="0.1.0")
 
 
 class ChatRequest(BaseModel):

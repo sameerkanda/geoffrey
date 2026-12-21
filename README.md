@@ -1,4 +1,6 @@
-# geoffrey-muse
+# geoffrey
+
+AI butler for personal and home use
 
 FastAPI + LangChain (`langchain_ollama` → `gemma4:26b-mlx`) boilerplate.
 `POST /chat` streams a reply as Server-Sent Events with JSON payloads.
