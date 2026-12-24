@@ -12,6 +12,11 @@ services:
     environment:
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-gemma4:26b-mlx}
+      # Host facts the container can't see itself.
+      TZ: ${TIMEZONE:-America/Chicago}
+      TIMEZONE: ${TIMEZONE:-America/Chicago}
+      LOCATION: ${LOCATION:-USA}
+      UNITS: ${UNITS:-metric}
     extra_hosts: ["host.docker.internal:host-gateway"]  # Linux fallback
     restart: unless-stopped
 

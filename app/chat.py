@@ -16,6 +16,7 @@ from langchain_core.tools import BaseTool
 from langchain_ollama import ChatOllama
 
 from app.config import settings
+from app.context import build_context_block
 from app.tools.brave import get_brave_tools
 
 _MAX_TOOL_ROUNDS = 3
@@ -28,8 +29,30 @@ _TOOL_GUIDANCE = (
 
 logger = logging.getLogger(__name__)
 
-_llm = ChatOllama(model=settings.ollama_model, base_url=settings.ollama_base_url,
-                  timeout=settings.ollama_timeout, streaming=True)
+
+class _ChatOllama(ChatOllama):
+    """ChatOllama that labels tool results with ``tool_name``.
+
+    The ollama Python SDK's ``Message`` model has no ``tool_call_id`` field
+    (only ``tool_name``), so ``_copy_messages`` silently drops the
+    ``tool_call_id`` that langchain_ollama emits for tool messages. Models
+    whose chat template requires a name or call ID on tool messages (e.g.
+    muse-glimmer) then reject the follow-up request with
+    ``tool message has no name or call ID`` (500); Gemma tolerates it.
+    Emitting ``tool_name`` (from ``ToolMessage.name``) survives SDK
+    validation and satisfies those templates.
+    """
+
+    def _convert_messages_to_ollama_messages(self, messages):
+        converted = super()._convert_messages_to_ollama_messages(messages)
+        for message, converted_message in zip(messages, converted):
+            if isinstance(message, ToolMessage) and message.name:
+                converted_message["tool_name"] = message.name
+        return converted
+
+
+_llm = _ChatOllama(model=settings.ollama_model, base_url=settings.ollama_base_url,
+                   timeout=settings.ollama_timeout, streaming=True)
 
 
 def get_llm() -> ChatOllama:
@@ -58,7 +81,9 @@ async def stream_reply(message: str) -> AsyncIterator[str]:
     tools = get_tools()
     model = get_llm().bind_tools(tools) if tools else get_llm()
     by_name = {t.name: t for t in tools}
-    messages = [SystemMessage(content=settings.system_prompt + (_TOOL_GUIDANCE if tools else "")),
+    messages = [SystemMessage(content=settings.system_prompt
+                              + "\n\n" + build_context_block()
+                              + (_TOOL_GUIDANCE if tools else "")),
                 HumanMessage(content=message)]
     for _ in range(_MAX_TOOL_ROUNDS + 1):
         text_parts: list[str] = []
@@ -93,6 +118,7 @@ async def stream_reply(message: str) -> AsyncIterator[str]:
                     "tool": call["name"],
                     "duration_ms": round((time.monotonic() - started) * 1000),
                     "result_chars": len(str(result))})
-            messages.append(ToolMessage(content=str(result), tool_call_id=call["id"]))
+            messages.append(ToolMessage(content=str(result), tool_call_id=call["id"],
+                                        name=call["name"], ))
     logger.warning("tool_loop_exceeded", extra={"max_rounds": _MAX_TOOL_ROUNDS})
     raise RuntimeError(f"Tool loop exceeded {_MAX_TOOL_ROUNDS} rounds")
