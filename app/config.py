@@ -10,6 +10,9 @@ class Settings(BaseSettings):
     system_prompt: str = "You are a helpful assistant. Reply concisely."
     host: str = "0.0.0.0"
     port: int = 8000
+    brave_api_key: str = ""
+    brave_base_url: str = "https://api.search.brave.com"
+    brave_timeout: float = 30.0
 
 
 settings = Settings()

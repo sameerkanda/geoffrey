@@ -14,7 +14,7 @@ docker compose up --build           # app on http://localhost:8000
 curl -N http://localhost:8000/health
 ```
 
-Locally instead: `pip install -r requirements-dev.txt && uvicorn app.main:app`
+Locally instead: `pip install -r requirements.txt && uvicorn app.main:app`
 (set `OLLAMA_BASE_URL=http://localhost:11434`).
 
 ## SSE format
@@ -40,8 +40,14 @@ curl -N -X POST localhost:8000/chat -H 'Content-Type: application/json' \
   -d '{"message": "Say hi"}'
 ```
 
-## Tests
+## Brave search tools
 
-```bash
-pytest -q   # fakes the LLM; no Ollama needed
-```
+`app/tools/brave.py` provides two LangChain `StructuredTool`s: `brave_web_search` and `brave_llm_context`
+(via `get_brave_tools()`). Only `query` and optional `freshness`
+(`pd`/`pw`/`pm`/`py` or `YYYY-MM-DD to YYYY-MM-DD`) are model-controllable;
+`safesearch=moderate` is always forced, and LLM Context also forces
+`operators_fallback=false`, `enable_source_metadata=true`. Requests are
+POST JSON with `Accept-Encoding: gzip`. Set `BRAVE_API_KEY` in `.env`
+(Search plan; mind Brave's rate limits/usage pricing). When set, `POST /chat`
+binds these tools to the model and runs a tool-calling loop (max 3 rounds);
+without a key, `/chat` behaves as plain streaming chat.
