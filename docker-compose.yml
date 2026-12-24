@@ -15,6 +15,15 @@ services:
     extra_hosts: ["host.docker.internal:host-gateway"]  # Linux fallback
     restart: unless-stopped
 
+  # Log viewer (Dozzle): docker compose --profile logs up
+  # Then browse http://localhost:8888 — live tail + search over container logs.
+  dozzle:
+    image: amir20/dozzle:latest
+    profiles: ["logs"]
+    ports: ["8888:8080"]
+    volumes: ["/var/run/docker.sock:/var/run/docker.sock:ro"]
+    restart: unless-stopped
+
   ollama:
     image: ollama/ollama:latest
     profiles: ["ollama"]

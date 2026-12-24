@@ -7,6 +7,8 @@ stream a turn, execute any tool calls, feed results back, repeat (max
 exactly as before. Text is buffered per turn so intermediate (pre-tool)
 output is never streamed; the final answer is yielded as plain text.
 """
+import logging
+import time
 from collections.abc import AsyncIterator
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
@@ -23,6 +25,8 @@ _TOOL_GUIDANCE = (
     "you need links/snippets. Set freshness (pd/pw/pm/py or a date range) "
     "only when recency matters. Cite source URLs from tool results."
 )
+
+logger = logging.getLogger(__name__)
 
 _llm = ChatOllama(model=settings.ollama_model, base_url=settings.ollama_base_url,
                   timeout=settings.ollama_timeout, streaming=True)
@@ -75,9 +79,20 @@ async def stream_reply(message: str) -> AsyncIterator[str]:
         messages.append(AIMessage(content="".join(text_parts), tool_calls=tool_calls))
         for call in tool_calls:
             tool = by_name.get(call["name"])
+            started = time.monotonic()
+            logger.info("tool_call", extra={"tool": call["name"]})
             try:
                 result = await tool.ainvoke(call["args"]) if tool else f"Unknown tool: {call['name']}"
             except Exception as exc:  # surface as tool output, let model recover
+                logger.exception("tool_error", extra={
+                    "tool": call["name"], "error_type": type(exc).__name__,
+                    "duration_ms": round((time.monotonic() - started) * 1000)})
                 result = f"Tool error: {exc}"
+            else:
+                logger.info("tool_done", extra={
+                    "tool": call["name"],
+                    "duration_ms": round((time.monotonic() - started) * 1000),
+                    "result_chars": len(str(result))})
             messages.append(ToolMessage(content=str(result), tool_call_id=call["id"]))
+    logger.warning("tool_loop_exceeded", extra={"max_rounds": _MAX_TOOL_ROUNDS})
     raise RuntimeError(f"Tool loop exceeded {_MAX_TOOL_ROUNDS} rounds")

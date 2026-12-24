@@ -40,6 +40,19 @@ curl -N -X POST localhost:8000/chat -H 'Content-Type: application/json' \
   -d '{"message": "Say hi"}'
 ```
 
+## Logging
+
+The app logs structured JSON (one object per line) to stdout — no new
+dependencies. Each `POST /chat` gets a `request_id` attached to all its log
+lines (`chat_start`, `tool_call`/`tool_done`, `chat_done`/`chat_error` with
+durations). Message content, replies, and tool results are never logged.
+Control verbosity with `LOG_LEVEL` (`DEBUG`/`INFO`/`WARNING`/`ERROR`).
+
+```bash
+docker compose logs -f app                       # raw JSON stream
+docker compose --profile logs up                 # Dozzle UI at http://localhost:8888
+```
+
 ## Brave search tools
 
 `app/tools/brave.py` provides two LangChain `StructuredTool`s: `brave_web_search` and `brave_llm_context`
